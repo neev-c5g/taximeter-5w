@@ -15,4 +15,14 @@ HMG-API 1.0.2 이상이 필요합니다. USB 설치 ZIP은 압축을 풀어 USB�
 
 차량에서 확인한 1.0.1 수정본입니다. 가산까지 남은 단계를 130부터 표시하며 거리와 저속 시간을 반영합니다. 분할 위젯은 차량의 화이트·블랙 화면 모드에 맞춰 표시됩니다.
 
-![실차 운행 중 위젯](docs/widget.png)
+## 화면 미리보기
+
+분할화면 커스텀과 함께 사용할 때의 시뮬레이션 화면입니다.
+
+![화이트 지도와 위젯](docs/screens/widget-captures-white.png)
+
+![블랙 지도와 위젯](docs/screens/widget-captures-black.png)
+
+![화이트 위젯 확대](docs/screens/panels-white.png)
+
+![블랙 위젯 확대](docs/screens/panels-black.png)
