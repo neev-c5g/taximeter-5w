@@ -20,6 +20,7 @@ public final class MeterService extends Service {
     private HandlerThread thread;private Handler worker;private TaxiMeter meter;private SpeedSource speedSource;
     private boolean running,signal,interrupted,moving,outsideUsed,nightUsed,recoveryBlocked;
     private TaxiMeter.Snapshot last;private long lastSampleAt,startedAt,endedAt,baseFare;private String tripKey;
+    private int fareTicks=130;
     private final AdjustedFare pricing=new AdjustedFare();private FareProfiles activeProfile;private float speedKmh;
     private final Runnable tick=new Runnable(){public void run(){if(!running)return;readAndSample();worker.postDelayed(this,1000);}};
     @Override public void onCreate(){
@@ -42,7 +43,7 @@ public final class MeterService extends Service {
                 SharedPreferences p=getSharedPreferences("meter",MODE_PRIVATE);
                 activeProfile=FareProfiles.resolved(p.getString("fare_profile","seoul"),p,false);meter=new TaxiMeter(activeProfile.tariff());
                 tripKey=UUID.randomUUID().toString();startedAt=System.currentTimeMillis();endedAt=0;baseFare=0;outsideUsed=false;nightUsed=false;interrupted=false;
-                meter.start(now);meter.sample(now,speed);lastSampleAt=now;running=true;signal=true;moving=speed>=1.0;speedKmh=(float)speed;
+                fareTicks=130;meter.start(now);meter.sample(now,speed);lastSampleAt=now;running=true;signal=true;moving=speed>=1.0;speedKmh=(float)speed;
                 last=price(meter.snapshot(now),true);baseFare=last.fareWon;save();render();worker.postDelayed(tick,1000);
             } else if(STOP.equals(action)&&running){
                 worker.removeCallbacks(tick);readAndSample();meter.stop(lastSampleAt);running=false;moving=false;speedKmh=0f;endedAt=System.currentTimeMillis();
@@ -54,7 +55,10 @@ public final class MeterService extends Service {
     private void readAndSample(){
         double speed=speedSource.readKmh();long now=SystemClock.elapsedRealtime();if(now<=lastSampleAt)return;
         meter.sample(now,speed);signal=!Double.isNaN(speed);moving=signal&&speed>=1.0;speedKmh=signal?(float)speed:0f;
-        last=price(meter.snapshot(now),false);save();render();lastSampleAt=now;
+        long previousFare=last.fareWon;
+        last=price(meter.snapshot(now),false);
+        if(signal)fareTicks=last.fareWon>previousFare?0:meter.remainingTicks();
+        save();render();lastSampleAt=now;
     }
     private TaxiMeter.Snapshot price(TaxiMeter.Snapshot raw,boolean starting){
         int hour=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);boolean outside=getSharedPreferences("meter",MODE_PRIVATE).getBoolean("outside",false)&&activeProfile.supportsOutside();
@@ -66,7 +70,7 @@ public final class MeterService extends Service {
         if(last==null)return;
         getSharedPreferences("meter",MODE_PRIVATE).edit().putBoolean("present",true).putBoolean("running",running).putBoolean("complete",last.complete)
             .putBoolean("interrupted",interrupted).putBoolean("moving",moving).putBoolean("speed_signal",signal).putBoolean("signal_error",!signal&&running)
-            .putFloat("speed_kmh",speedKmh).putLong("elapsed",last.elapsedMs).putLong("slow",last.slowMs).putLong("fare",last.fareWon)
+            .putInt("fare_ticks",fareTicks).putFloat("speed_kmh",speedKmh).putLong("elapsed",last.elapsedMs).putLong("slow",last.slowMs).putLong("fare",last.fareWon)
             .putLong("distance",Double.doubleToRawLongBits(last.distanceMetres)).putString("trip_key",tripKey==null?"":tripKey)
             .putLong("trip_started_at",startedAt).putLong("trip_ended_at",endedAt).putLong("fare_trip_base",baseFare)
             .putBoolean("trip_outside_used",outsideUsed).putBoolean("trip_night_used",nightUsed).putString("fare_trip_profile",activeProfile.id)

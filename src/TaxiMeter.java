@@ -44,12 +44,12 @@ public final class TaxiMeter {
     private final Tariff tariff;
     private boolean started, running, complete, haveSample;
     private long startMs, endMs, previousMs, lastObservationMs;
-    private double previousKmh, metres, slowMillis;
+    private double previousKmh, metres, slowMillis, cycles;
     public TaxiMeter(Tariff tariff) { if (tariff == null) throw new IllegalArgumentException("tariff"); this.tariff = tariff; }
     public void start(long nowMs) {
         if (nowMs < 0 || running) throw new IllegalStateException("invalid start");
         started = true; running = true; complete = true; haveSample = false;
-        startMs = endMs = nowMs; previousMs = 0; lastObservationMs = -1; slowMillis = 0; metres = 0;
+        startMs = endMs = nowMs; previousMs = 0; lastObservationMs = -1; slowMillis = 0; metres = 0; cycles = 0;
     }
     /** Call with NaN for an unavailable reading. A gap makes the total explicitly incomplete. */
     public void sample(long nowMs, double speedKmh) {
@@ -65,16 +65,14 @@ public final class TaxiMeter {
             long dt = nowMs - previousMs;
             if (dt > tariff.maxSampleGapMs) complete = false;
             else {
-                metres += (previousKmh + speedKmh) * 0.5 * dt / 3600.0;
-                // Interpolate the fraction below the threshold, matching the distance model.
-                boolean beforeSlow = previousKmh < tariff.slowBelowKmh;
-                boolean afterSlow = speedKmh < tariff.slowBelowKmh;
-                if (beforeSlow && afterSlow) slowMillis += dt;
-                else if (beforeSlow != afterSlow) {
-                    double fraction = beforeSlow
-                        ? (tariff.slowBelowKmh - previousKmh) / (speedKmh - previousKmh)
-                        : (tariff.slowBelowKmh - speedKmh) / (previousKmh - speedKmh);
-                    slowMillis += dt * fraction;
+                // Split at the low-speed boundary so time is charged only on the eligible side.
+                double threshold = tariff.slowBelowKmh;
+                boolean wasSlow = previousKmh < threshold, isSlow = speedKmh < threshold;
+                if (wasSlow == isSlow) accumulate(dt, previousKmh, speedKmh, wasSlow);
+                else {
+                    double untilCrossing = dt * (threshold - previousKmh) / (speedKmh - previousKmh);
+                    accumulate(untilCrossing, previousKmh, threshold, wasSlow);
+                    accumulate(dt - untilCrossing, threshold, speedKmh, isSlow);
                 }
             }
         }
@@ -85,14 +83,52 @@ public final class TaxiMeter {
         if (!haveSample || nowMs != previousMs) complete = false;
         running = false; endMs = nowMs;
     }
+    private void accumulate(double ms, double from, double to, boolean slow) {
+        if (ms <= 0) return;
+        double distance = (from + to) * ms / 7200.0;
+        double timeSteps = slow ? ms / tariff.slowIncrementMs : 0;
+        metres += distance;
+        if (slow) slowMillis += ms;
+        if (cycles < 1) {
+            double baseTimeFraction = timeSteps * tariff.incrementWon / Math.max(tariff.baseWon, tariff.incrementWon);
+            double baseProgress = distance / tariff.baseMetres + baseTimeFraction;
+            double remaining = 1 - cycles;
+            if (baseProgress < remaining - 1e-12) {
+                cycles += baseProgress;
+                return;
+            }
+            // Find the instant the base allowance expires during this linear speed sample.
+            double lo = 0, hi = 1;
+            for (int i = 0; i < 40; i++) {
+                double f = (lo + hi) / 2;
+                double partial = (from + (to-from)*f/2) * ms*f / 3600.0;
+                if (partial/tariff.baseMetres + baseTimeFraction*f < remaining) lo=f;
+                else hi=f;
+            }
+            double used = (from + (to-from)*hi/2) * ms*hi / 3600.0;
+            distance = Math.max(0, distance-used);
+            timeSteps *= 1-hi;
+            cycles = 1;
+        }
+        cycles += distance / tariff.incrementMetres + timeSteps;
+    }
+    private double chargeUnits() {
+        double nearest = Math.rint(cycles);
+        return Math.abs(cycles-nearest) < 1e-11 ? nearest : cycles;
+    }
+    /** The fare and display share one cycle boundary, including the longer first cycle. */
+    public int remainingTicks() {
+        double units = chargeUnits();
+        double remaining = 1 - (units - Math.floor(units));
+        return Math.max(1,(int)Math.ceil(130*remaining-1e-9));
+    }
     public Snapshot snapshot(long nowMs) {
         if (!started) return new Snapshot(false, false, 0, 0, 0, 0);
         if (nowMs < startMs || (running && nowMs < lastObservationMs)) throw new IllegalStateException("invalid time");
         long elapsed = (running ? nowMs : endMs) - startMs;
-        long distanceSteps = (long)Math.floor(Math.max(0, metres - tariff.baseMetres) / tariff.incrementMetres);
-        long slowMs = (long) slowMillis;
-        long timeSteps = slowMs / tariff.slowIncrementMs;
-        long steps = distanceSteps > Long.MAX_VALUE - timeSteps ? Long.MAX_VALUE : distanceSteps + timeSteps;
+        double units=chargeUnits();
+        long steps=(long)Math.floor(units);
+        long slowMs=(long)slowMillis;
         long fare = steps > (Long.MAX_VALUE - tariff.baseWon) / tariff.incrementWon
                 ? Long.MAX_VALUE : tariff.baseWon + steps * tariff.incrementWon;
         boolean current = complete && (!running || (haveSample && nowMs == previousMs));

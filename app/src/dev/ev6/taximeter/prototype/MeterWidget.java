@@ -26,7 +26,7 @@ public final class MeterWidget extends AppWidgetProvider {
         FareProfiles profile=FareProfiles.resolved(p.getString(s==null?"fare_profile":"fare_trip_profile",p.getString("fare_profile","seoul")),p,s!=null);
         FareProfiles controlProfile=FareProfiles.resolved(p.getString(running?"fare_trip_profile":"fare_profile","seoul"),p,running);
         boolean outside=controlProfile.supportsOutside() && p.getBoolean("outside",false);
-        String status=running?profile.title+" · 운행 중":controlProfile.title+" · 다음 운행";
+        String status=running?profile.title+" - 운행 중":controlProfile.title+" - 운행 대기";
         if(interrupted)status+="  (이전 운행 중단)";
         v.setTextViewText(R.id.meter_status,status);
         v.setTextViewText(R.id.meter_fare, s == null ? "— 원" : String.format(Locale.KOREA, "%,d 원", s.fareWon));
@@ -36,18 +36,26 @@ public final class MeterWidget extends AppWidgetProvider {
         long base=s==null?profile.baseWon:p.getLong("fare_trip_base",profile.baseWon);
         String breakdown=s==null?"기본 · 추가 —":String.format(Locale.KOREA,"기본 %,d + 추가 %,d원",base,Math.max(0,s.fareWon-base));
         if(!running && s!=null && !profile.id.equals(controlProfile.id))breakdown="최근 운행: "+profile.title+"  ·  "+breakdown;
+        v.setTextViewText(R.id.meter_countdown,running?countdown(p):"130");
         v.setTextViewText(R.id.meter_breakdown,breakdown);
-        v.setTextViewText(R.id.meter_warning, p.getBoolean("history_error",false) ? "운행 기록 저장 실패" : interrupted ? "중단 전까지의 기록 · 자동 재개 안 됨" : (s == null ? "추정 요금 · 차량 신호 확인 필요" : (running && !signal ? "차량 신호 없음" : (!s.complete ? "누락 구간 있음 · 실제 요금 아님" : ("custom".equals(profile.id)?"추정 요금 · 할증 미반영":("gunsan".equals(profile.id)?"추정 요금 · 복합할증 미반영":"추정 요금 · 시계외 수동"))))));
+        v.setViewVisibility(R.id.meter_breakdown,running?android.view.View.GONE:android.view.View.VISIBLE);
+        String warning=p.getBoolean("history_error",false)?"운행 기록 저장 실패":interrupted?"이전 운행 중단":running&&!signal?"차량 신호 없음":s!=null&&!s.complete?"측정 누락 구간 있음":"";
+        v.setTextViewText(R.id.meter_warning,warning);
+        v.setViewVisibility(R.id.meter_warning,warning.isEmpty()?android.view.View.GONE:android.view.View.VISIBLE);
+        v.setViewVisibility(R.id.meter_outside_status,outside?android.view.View.VISIBLE:android.view.View.GONE);
         v.setTextViewText(R.id.meter_toggle, running ? "운행 종료" : "운행 시작");
         Intent action = new Intent(c, MeterService.class).setAction(running ? MeterService.STOP : MeterService.START);
         v.setOnClickPendingIntent(R.id.meter_toggle, PendingIntent.getService(c, 0, action, PendingIntent.FLAG_UPDATE_CURRENT));
         Intent open=new Intent(c,MeterActivity.class).putExtra("from_widget",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
         v.setOnClickPendingIntent(R.id.meter_open,PendingIntent.getActivity(c,2,open,PendingIntent.FLAG_UPDATE_CURRENT));
         v.setViewVisibility(R.id.meter_outside,controlProfile.supportsOutside()?android.view.View.VISIBLE:android.view.View.GONE);
-        v.setTextViewText(R.id.meter_outside,outside?"시계외 켬":"시계외 끔");
+        v.setTextViewText(R.id.meter_outside,"시외");
         Intent outsideAction=new Intent(c,MeterService.class).setAction(outside?MeterService.OUTSIDE_OFF:MeterService.OUTSIDE_ON);
         v.setOnClickPendingIntent(R.id.meter_outside,PendingIntent.getService(c,1,outsideAction,PendingIntent.FLAG_UPDATE_CURRENT));
         return v;
+    }
+    static String countdown(android.content.SharedPreferences prefs) {
+        return String.valueOf(prefs.getInt("fare_ticks",130));
     }
     private static String time(long ms) { long s = ms / 1000; return String.format(Locale.KOREA, "%02d:%02d", s / 60, s % 60); }
 }

@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/meter_root" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:padding="12dp" android:background="#ff17212a">
-    <TextView android:id="@+id/meter_status" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="운행 대기" android:textColor="#ff80cbc4" android:textSize="14sp" />
-    <ImageView android:id="@+id/meter_horse" android:layout_width="match_parent" android:layout_height="110dp" android:visibility="gone" android:contentDescription="달리는 말" />
+    android:orientation="vertical" android:background="#ff17212a">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingLeft="18dp" android:paddingRight="14dp" android:paddingTop="10dp" android:paddingBottom="10dp">
+    <Button android:id="@+id/meter_open" android:layout_width="100dp" android:layout_height="44dp" android:layout_gravity="left" android:text="앱 열기" android:textSize="16sp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+        <TextView android:id="@+id/meter_status" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:text="운행 대기" android:textColor="#ff80cbc4" android:textSize="14sp" />
+        <TextView android:id="@+id/meter_countdown" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:gravity="right" android:text="130" android:textColor="#ffd4dfe3" android:textSize="26sp" />
+    </LinearLayout>
+    <TextView android:id="@+id/meter_outside_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="시외" android:textColor="#ff80cbc4" android:textSize="14sp" android:visibility="gone" />
+    <ImageView android:id="@+id/meter_horse" android:layout_width="match_parent" android:layout_height="94dp" android:visibility="gone" android:contentDescription="달리는 말" />
     <TextView android:id="@+id/meter_fare" android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1" android:gravity="center" android:text="— 원" android:textColor="#fff5f8fa"
         android:textSize="44sp" android:singleLine="true" />
@@ -22,7 +30,7 @@
         android:gravity="center" android:text="차량 신호 확인 필요" android:textColor="#ffffca80" android:textSize="12sp" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:orientation="horizontal">
         <Button android:id="@+id/meter_toggle" android:layout_width="0dp" android:layout_weight="2" android:layout_height="match_parent" android:text="운행 시작" />
-        <Button android:id="@+id/meter_open" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:text="앱 열기" />
-        <Button android:id="@+id/meter_outside" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:text="시계외 끔" />
+        <Button android:layout_marginLeft="8dp" android:id="@+id/meter_outside" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:text="시외" />
     </LinearLayout>
+</LinearLayout>
 </LinearLayout>

@@ -60,7 +60,7 @@ public final class MeterActivity extends Activity implements SharedPreferences.O
         title=label(22);title.setTextColor(0xff85d7cb);fare=label(60);detail=label(21);readout.addView(title);readout.addView(fare);readout.addView(detail);
         warning=label(16);warning.setTextColor(0xffffca80);root.addView(warning);
         LinearLayout actions=new LinearLayout(this);actions.setGravity(Gravity.CENTER_VERTICAL);root.addView(actions,new LinearLayout.LayoutParams(-1,80));
-        outside=new android.widget.CheckBox(this);outside.setText("시계외 할증 (직접 선택)");outside.setTextColor(Color.WHITE);
+        outside=new android.widget.CheckBox(this);outside.setText("시외");outside.setTextColor(Color.WHITE);
         outside.setOnClickListener(new View.OnClickListener(){public void onClick(View v){startService(new Intent(MeterActivity.this,MeterService.class).setAction(outside.isChecked()?MeterService.OUTSIDE_ON:MeterService.OUTSIDE_OFF));}});
         actions.addView(outside,new LinearLayout.LayoutParams(0,80,1));toggle=new Button(this);toggle.setTextSize(22);actions.addView(toggle,new LinearLayout.LayoutParams(420,80));
         toggle.setOnClickListener(new View.OnClickListener(){public void onClick(View v){boolean running=prefs.getBoolean("running",false);startService(new Intent(MeterActivity.this,MeterService.class).setAction(running?MeterService.STOP:MeterService.START));}});
@@ -81,7 +81,8 @@ public final class MeterActivity extends Activity implements SharedPreferences.O
         title.setText(running?"운행 중":present?"운행 종료":"운행 대기");
         fare.setText(present?String.format(Locale.KOREA,"%,d 원",amount):"— 원");
         detail.setText(present?String.format(Locale.KOREA,"거리 %.2f km     운행 %s     저속 %s",distance/1000,time(elapsed),time(slow)):"거리 — km     운행 —:—     저속 —:—");
-        warning.setText(prefs.getBoolean("history_error",false)?"운행 기록을 저장하지 못했습니다. 저장 공간을 확인해 주세요":prefs.getBoolean("signal_error",false)?"차량 신호 없음 · 운행을 시작할 수 없습니다":present&&!complete?"신호 누락 또는 중단된 기록 · 실제 요금 아님":("custom".equals(prefs.getString(present?"fare_trip_profile":"fare_profile","seoul"))?"추정 요금 · 할증 미반영":("gunsan".equals(prefs.getString(present?"fare_trip_profile":"fare_profile","seoul"))?"추정 요금 · 복합할증 미반영":"추정 요금 · 시계외 수동 선택")));
+        if(running) detail.append("\n다음 가산   "+MeterWidget.countdown(prefs));
+        warning.setText(prefs.getBoolean("history_error",false)?"운행 기록 저장 실패":prefs.getBoolean("signal_error",false)?"차량 신호 없음":present&&!complete?"측정 누락 구간 있음":"");
         toggle.setText(running?"운행 종료":"운행 시작");
     }
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);requestCloseFromWidget(intent);}
