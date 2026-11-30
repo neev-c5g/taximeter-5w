@@ -15,7 +15,7 @@ final class HorseView extends View {
         super.onDraw(canvas);
         float scale=Math.min(getWidth()/(float)HorsePainter.WIDTH,getHeight()/(float)HorsePainter.HEIGHT);
         canvas.save();canvas.translate((getWidth()-HorsePainter.WIDTH*scale)/2f,(getHeight()-HorsePainter.HEIGHT*scale)/2f);canvas.scale(scale,scale);
-        HorsePainter.draw(canvas,running?phase++%8:0);canvas.restore();
+        HorsePainter.draw(canvas,running?(phase++ & 7):0);canvas.restore();
         if (running && getVisibility()==VISIBLE) postInvalidateDelayed(HorseTempo.frameDelayMs(speedKmh));
     }
 }
