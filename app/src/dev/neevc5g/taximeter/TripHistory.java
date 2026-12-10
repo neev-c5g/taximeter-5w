@@ -1,4 +1,4 @@
-package dev.ev6.taximeter.prototype;
+package dev.neevc5g.taximeter;
 
 import android.content.ContentValues;
 import android.content.Context;

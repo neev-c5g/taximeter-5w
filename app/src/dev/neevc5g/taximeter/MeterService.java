@@ -1,4 +1,4 @@
-package dev.ev6.taximeter.prototype;
+package dev.neevc5g.taximeter;
 
 import android.app.Service;
 import android.content.Intent;
@@ -24,14 +24,16 @@ public final class MeterService extends Service {
     private final AdjustedFare pricing=new AdjustedFare();private FareProfiles activeProfile;private float speedKmh;
     private final Runnable tick=new Runnable(){public void run(){if(!running)return;readAndSample();worker.postDelayed(this,1000);}};
     @Override public void onCreate(){
-        super.onCreate();thread=new HandlerThread("taximeter");thread.start();worker=new Handler(thread.getLooper());
+        super.onCreate();if(!MigrationGate.ready(this)){stopSelf();return;}thread=new HandlerThread("taximeter");thread.start();worker=new Handler(thread.getLooper());
         final VehicleSpeedReader reader=new VehicleSpeedReader();speedSource=new SpeedSource(){public double readKmh(){return reader.readKmh();}};
         SharedPreferences p=getSharedPreferences("meter",MODE_PRIVATE);activeProfile=FareProfiles.resolved(p.getString("fare_profile","seoul"),p,false);meter=new TaxiMeter(activeProfile.tariff());
         worker.post(new Runnable(){public void run(){restore();}});
     }
     @Override public int onStartCommand(final Intent intent,int flags,int id){
+        if(worker==null){stopSelf();return START_NOT_STICKY;}
         final String action=intent==null?REFRESH:intent.getAction();
         worker.post(new Runnable(){public void run(){
+            if(!MigrationGate.allowAction(MigrationGate.ready(MeterService.this),running,STOP.equals(action))){render();return;}
             if(OUTSIDE_ON.equals(action)||OUTSIDE_OFF.equals(action)){
                 boolean enabled=OUTSIDE_ON.equals(action);getSharedPreferences("meter",MODE_PRIVATE).edit().putBoolean("outside",enabled).apply();
                 if(running&&enabled&&activeProfile.supportsOutside()){outsideUsed=true;save();}render();
@@ -100,6 +102,6 @@ public final class MeterService extends Service {
         finally{history.close();}
     }
     private void render(){MeterWidget.render(this,last,signal,interrupted,running&&signal,speedKmh);}
-    @Override public void onDestroy(){worker.removeCallbacksAndMessages(null);thread.quit();super.onDestroy();}
+    @Override public void onDestroy(){if(worker!=null)worker.removeCallbacksAndMessages(null);if(thread!=null)thread.quit();super.onDestroy();}
     @Override public IBinder onBind(Intent intent){return null;}
 }

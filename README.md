@@ -1,9 +1,9 @@
-# 택시미터기 1.0.1 (배포 2판)
+# 택시미터기 1.0.2
 
 전체 화면에서 운행과 지역 요금을 설정하고 운행기록을 조회합니다. [분할화면 커스텀](https://github.com/neev-c5g/custom-split-widgets-5w)을 함께 설치하면 오른쪽 위젯에서 같은 운행 상태를 확인하고 앱으로 이동할 수 있습니다. 앱에서 변경한 지역은 다음 운행과 위젯에 반영됩니다.
 
-- [NEMESIS USB 설치 ZIP](taximeter-experiment-1.0.1-r2-nemesis.zip)
-- [NEMESIS 패키지 ZIP](taximeter-experiment-1.0.1-r2-nemesis-package.zip)
+- [NEMESIS USB 설치 ZIP](taximeter-experiment-1.0.2-nemesis.zip)
+- [NEMESIS 패키지 ZIP](taximeter-experiment-1.0.2-nemesis-package.zip)
 - [파일 무결성 SHA-256](SHA256SUMS)
 - [지역 요금 출처와 계산 범위](fare-sources.md)
 
@@ -13,7 +13,14 @@ HMG-API 1.0.2 이상이 필요합니다. USB 설치 ZIP은 압축을 풀어 USB�
 
 `app`, `bridge`, `src`, `res`, `tests`는 해당 버전의 소스입니다. 빌드에는 Android SDK와 HMG-API 소스, 분할화면 SDK 및 별도로 보관한 서명 키가 필요합니다.
 
-차량에서 확인한 1.0.1 수정본입니다. 가산까지 남은 단계를 130부터 표시하며 거리와 저속 시간을 반영합니다. 분할 위젯은 차량의 화이트·블랙 화면 모드에 맞춰 표시됩니다.
+## 1.0.2 변경 사항
+
+- 앱 id를 `dev.ev6.taximeter.prototype`에서 `dev.neevc5g.taximeter`로 바꿨습니다. Android는 id가 다르면 다른 앱으로 보기 때문에, 1.0.2는 기존 앱을 지우지 않고 남겨 둔 채 새 앱을 함께 설치합니다.
+- 시동 후 이전 서비스가 기존 앱의 운행 기록과 설정을 새 앱으로 복사합니다. 기존 앱과 데이터는 지우지 않습니다.
+- 분할 위젯 서비스의 전용 권한을 없앴습니다. 다른 SDK 위젯과 같이 분할화면 커스텀이 검색해서 바로 연결합니다. 업데이트 후 분할화면 설정에서 택시미터기 위젯을 한 번 다시 선택하세요.
+- 1.0.2는 PC에서 빌드와 이전 시험을 통과했고 차량에 설치했습니다. 기록 이전과 위젯 연결은 차량에서 아직 확인하지 않았습니다.
+
+1.0.1은 차량에서 확인한 수정본입니다. 가산까지 남은 단계를 130부터 표시하며 거리와 저속 시간을 반영합니다. 분할 위젯은 차량의 화이트·블랙 화면 모드에 맞춰 표시됩니다.
 
 ## 화면 미리보기
 

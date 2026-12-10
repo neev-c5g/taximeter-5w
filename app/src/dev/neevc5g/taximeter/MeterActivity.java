@@ -1,4 +1,4 @@
-package dev.ev6.taximeter.prototype;
+package dev.neevc5g.taximeter;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -30,9 +30,15 @@ public final class MeterActivity extends Activity implements SharedPreferences.O
     private Spinner region;
     private Button editFare;
     private SplitViewport viewport;
+    private final android.os.Handler conflictHandler=new android.os.Handler();
+    private final Runnable conflictRefresh=new Runnable(){public void run(){if(prefs!=null)refresh();conflictHandler.postDelayed(this,1000);}};
     private android.widget.CheckBox outside;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if(!MigrationGate.ready(this) && !(MigrationGate.conflict(this) && getSharedPreferences("meter",MODE_PRIVATE).getBoolean("running",false))){
+            TextView pending=new TextView(this);pending.setGravity(Gravity.CENTER);
+            pending.setText(MigrationGate.conflict(this) ? "기존 앱이 다시 활성화되어 운행 기록 확인이 필요합니다. 두 앱의 데이터를 보존해 주세요." : "기존 택시미터기 데이터를 확인하고 있습니다.");setContentView(pending);return;
+        }
         prefs=getSharedPreferences("meter",MODE_PRIVATE);
         FrameLayout outer=new FrameLayout(this);outer.setBackgroundColor(0xff111c24);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(40,18,40,18);
@@ -65,7 +71,7 @@ public final class MeterActivity extends Activity implements SharedPreferences.O
         actions.addView(outside,new LinearLayout.LayoutParams(0,80,1));toggle=new Button(this);toggle.setTextSize(22);actions.addView(toggle,new LinearLayout.LayoutParams(420,80));
         toggle.setOnClickListener(new View.OnClickListener(){public void onClick(View v){boolean running=prefs.getBoolean("running",false);startService(new Intent(MeterActivity.this,MeterService.class).setAction(running?MeterService.STOP:MeterService.START));}});
         setContentView(outer);viewport=new SplitViewport(this,root);requestCloseFromWidget(getIntent());
-        prefs.registerOnSharedPreferenceChangeListener(this); refresh();
+        prefs.registerOnSharedPreferenceChangeListener(this); refresh();conflictHandler.postDelayed(conflictRefresh,1000);
         startService(new Intent(this,MeterService.class).setAction(MeterService.REFRESH));
     }
     private TextView label(int size){TextView t=new TextView(this); t.setGravity(Gravity.CENTER);t.setTextColor(Color.WHITE);t.setTextSize(size);t.setPadding(4,8,4,8);return t;}
@@ -77,12 +83,13 @@ public final class MeterActivity extends Activity implements SharedPreferences.O
         String profileId=prefs.getString(running?"fare_trip_profile":"fare_profile","seoul");
         FareProfiles current=FareProfiles.resolved(profileId,prefs,running);
         outside.setVisibility(current.supportsOutside()?View.VISIBLE:View.GONE);outside.setChecked(current.supportsOutside()&&prefs.getBoolean("outside",false));
-        region.setEnabled(!running);editFare.setEnabled(!running);horse.setSpeed(prefs.getFloat("speed_kmh",0f));horse.setRunning(running && prefs.getBoolean("speed_signal",false));horse.setVisibility(View.VISIBLE);
+        boolean conflict=MigrationGate.conflict(this);
+        region.setEnabled(!running&&!conflict);editFare.setEnabled(!running&&!conflict);outside.setEnabled(!conflict);toggle.setEnabled(running||!conflict);horse.setSpeed(prefs.getFloat("speed_kmh",0f));horse.setRunning(running && prefs.getBoolean("speed_signal",false));horse.setVisibility(View.VISIBLE);
         title.setText(running?"운행 중":present?"운행 종료":"운행 대기");
         fare.setText(present?String.format(Locale.KOREA,"%,d 원",amount):"— 원");
         detail.setText(present?String.format(Locale.KOREA,"거리 %.2f km     운행 %s     저속 %s",distance/1000,time(elapsed),time(slow)):"거리 — km     운행 —:—     저속 —:—");
         if(running) detail.append("\n다음 가산   "+MeterWidget.countdown(prefs));
-        warning.setText(prefs.getBoolean("history_error",false)?"운행 기록 저장 실패":prefs.getBoolean("signal_error",false)?"차량 신호 없음":present&&!complete?"측정 누락 구간 있음":"");
+        warning.setText(conflict?"기존 앱 기록 충돌: 데이터 확인 필요":prefs.getBoolean("history_error",false)?"운행 기록 저장 실패":prefs.getBoolean("signal_error",false)?"차량 신호 없음":present&&!complete?"측정 누락 구간 있음":"");
         toggle.setText(running?"운행 종료":"운행 시작");
     }
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);requestCloseFromWidget(intent);}
@@ -119,5 +126,5 @@ public final class MeterActivity extends Activity implements SharedPreferences.O
     private void refreshWidget(){startService(new Intent(this,MeterService.class).setAction(MeterService.REFRESH));}
     private void restoreRegionSelection(){String id=prefs.getString("fare_profile","seoul");region.setSelection("custom".equals(id)?FareProfiles.ALL.length:FareProfiles.indexOf(id));}
     @Override public void onSharedPreferenceChanged(SharedPreferences p,String key){runOnUiThread(new Runnable(){public void run(){refresh();}});}
-    @Override protected void onDestroy(){if(viewport!=null)viewport.close();prefs.unregisterOnSharedPreferenceChangeListener(this);super.onDestroy();}
+    @Override protected void onDestroy(){conflictHandler.removeCallbacks(conflictRefresh);if(viewport!=null)viewport.close();if(prefs!=null)prefs.unregisterOnSharedPreferenceChangeListener(this);super.onDestroy();}
 }

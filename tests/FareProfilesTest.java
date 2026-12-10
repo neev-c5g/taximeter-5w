@@ -1,4 +1,4 @@
-package dev.ev6.taximeter.prototype;
+package dev.neevc5g.taximeter;
 import java.util.HashSet;
 public final class FareProfilesTest {
     public static void main(String[] args) {
