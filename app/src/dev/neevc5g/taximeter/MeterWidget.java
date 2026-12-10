@@ -1,4 +1,4 @@
-package dev.ev6.taximeter.prototype;
+package dev.neevc5g.taximeter;
 
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
@@ -39,11 +39,15 @@ public final class MeterWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.meter_countdown,running?countdown(p):"130");
         v.setTextViewText(R.id.meter_breakdown,breakdown);
         v.setViewVisibility(R.id.meter_breakdown,running?android.view.View.GONE:android.view.View.VISIBLE);
-        String warning=p.getBoolean("history_error",false)?"운행 기록 저장 실패":interrupted?"이전 운행 중단":running&&!signal?"차량 신호 없음":s!=null&&!s.complete?"측정 누락 구간 있음":"";
+        String warning=MigrationGate.conflict(c)?"기존 앱 기록 충돌: 데이터 확인 필요":p.getBoolean("history_error",false)?"운행 기록 저장 실패":interrupted?"이전 운행 중단":running&&!signal?"차량 신호 없음":s!=null&&!s.complete?"측정 누락 구간 있음":"";
         v.setTextViewText(R.id.meter_warning,warning);
         v.setViewVisibility(R.id.meter_warning,warning.isEmpty()?android.view.View.GONE:android.view.View.VISIBLE);
         v.setViewVisibility(R.id.meter_outside_status,outside?android.view.View.VISIBLE:android.view.View.GONE);
         v.setTextViewText(R.id.meter_toggle, running ? "운행 종료" : "운행 시작");
+        if (MigrationGate.conflict(c)) {
+            v.setBoolean(R.id.meter_toggle,"setEnabled",running);
+            v.setBoolean(R.id.meter_outside,"setEnabled",false);
+        }
         Intent action = new Intent(c, MeterService.class).setAction(running ? MeterService.STOP : MeterService.START);
         v.setOnClickPendingIntent(R.id.meter_toggle, PendingIntent.getService(c, 0, action, PendingIntent.FLAG_UPDATE_CURRENT));
         Intent open=new Intent(c,MeterActivity.class).putExtra("from_widget",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);

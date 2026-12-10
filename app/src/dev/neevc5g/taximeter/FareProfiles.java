@@ -1,4 +1,4 @@
-package dev.ev6.taximeter.prototype;
+package dev.neevc5g.taximeter;
 
 import taximeter.TaxiMeter;
 import android.content.SharedPreferences;

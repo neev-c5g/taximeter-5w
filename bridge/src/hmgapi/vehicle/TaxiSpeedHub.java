@@ -13,7 +13,6 @@ import java.util.Arrays;
 /** Fixed-purpose, read-only taximeter vehicle bridge, started and stopped by HMG-API. */
 public final class TaxiSpeedHub {
     private static final String SOCKET = "taximeter-speed-v1";
-    private static final String PKG = "dev.ev6.taximeter.prototype";
     private static final byte[] REQUEST = request();
     private static byte[] request() {
         String[] a = {"vehicle", "speed"};
@@ -23,13 +22,12 @@ public final class TaxiSpeedHub {
         for (String s : a) { byte[] x = s.getBytes(java.nio.charset.Charset.forName("UTF-8")); b.putInt(x.length).put(x); }
         return b.array();
     }
-    private static int appUid() throws IOException {
+    private static boolean permittedUid(int uid) throws IOException {
         BufferedReader r = new BufferedReader(new FileReader("/data/system/packages.list"));
         try { String line; while ((line = r.readLine()) != null) {
-            String[] v = line.trim().split(" +");
-            if (v.length > 1 && PKG.equals(v[0])) return Integer.parseInt(v[1]);
+            if (TaxiUidPolicy.matches(line,uid)) return true;
         }} finally { r.close(); }
-        throw new IOException("taximeter uid missing");
+        return false;
     }
     private static void frame(OutputStream out, int type, byte[] body) throws IOException {
         out.write(type); int n=body.length;
@@ -37,7 +35,7 @@ public final class TaxiSpeedHub {
         out.write(body); out.flush();
     }
     private static void serve(LocalSocket s) throws Exception {
-        if (s.getPeerCredentials().getUid() != appUid()) return;
+        if (!permittedUid(s.getPeerCredentials().getUid())) return;
         s.setSoTimeout(650);
         byte[] raw = new byte[REQUEST.length]; new DataInputStream(s.getInputStream()).readFully(raw);
         if (!Arrays.equals(raw, REQUEST)) return;
