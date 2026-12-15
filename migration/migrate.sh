@@ -120,6 +120,16 @@ same_tree() {
     fi
   done
 }
+# Android 4.4 toolbox chown has no -R option: walk the tree instead.
+chown_tree() {
+  [ ! -L "$1" ] || return 1
+  chown "$2" "$1" || return 1
+  [ -d "$1" ] || return 0
+  for f in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+    [ -e "$f" ] || [ -L "$f" ] || continue
+    chown_tree "$f" "$2" || return 1
+  done
+}
 fix_modes() {
   chmod 700 "$1"
   for f in "$1"/* "$1"/.[!.]* "$1"/..?*; do
@@ -164,7 +174,8 @@ restore_on_failure() {
 on_exit() { restore_on_failure; lock_release; }
 trap on_exit EXIT
 trap 'exit 1' HUP INT TERM
-[ "$(id -u)" = 0 ] || fail "root required"
+# Android 4.4 toolbox id has no -u option: read the uid from its plain output.
+case "$(id)" in "uid=0("*) ;; *) fail "root required";; esac
 lock_acquire
 # Incomplete journal means interruption while writing state before any disable,
 # or while removing it after restoration/commit. No disable occurs until both
@@ -210,7 +221,8 @@ else
   # A truly fresh installation does not need a legacy APK or data copy. If a
   # legacy directory or package survives, never assume it can be discarded.
   [ ! -e "$olddata" ] && [ ! -L "$olddata" ] || fail "legacy data exists without a package"
-  if pm path "$old" >/dev/null 2>&1; then fail "legacy package database inconsistent"; fi
+  # Android 4.4 pm path exits 0 with no output for a missing package: read the output.
+  case "$(pm path "$old" 2>/dev/null)" in package:*) fail "legacy package database inconsistent";; esac
   [ ! -e "$journal" ] || fail "recovery journal exists without legacy package"
   mkdir -p "$newdata/files"
   [ ! -L "$newdata/files" ] || fail "unexpected target symlink"
@@ -273,7 +285,7 @@ for name in shared_prefs databases files; do
   if [ -d "$olddata/$name" ]; then
     cp -r "$olddata/$name" "$stage/$name" || fail "copy failed"
     safe_tree "$stage/$name" && same_tree "$olddata/$name" "$stage/$name" || fail "copied data did not verify"
-    chown -R "$new_uid:$new_uid" "$stage/$name"
+    chown_tree "$stage/$name" "$new_uid:$new_uid" || fail "cannot set owner of migrated data"
     fix_modes "$stage/$name"
   fi
 done

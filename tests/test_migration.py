@@ -43,8 +43,9 @@ class MigrationTest(unittest.TestCase):
         self.write_exec("cat", """#!/bin/sh
 case "$1" in */proc/[0-9]*/stat) pid=${1%/stat}; pid=${pid##*/}; printf '%s (sh test) S' "$pid"; i=0; while [ "$i" -lt 18 ]; do printf ' 0'; i=$((i+1)); done; printf ' 12345\\n';; *) exec /bin/cat "$@";; esac
 """)
-        self.write_exec("id", "#!/bin/sh\n[ \"$1\" = -u ] && echo 0\n")
-        self.write_exec("chown", "#!/bin/sh\nexit 0\n")
+        # Behave like the head unit's toolbox: no "id -u", no "chown -R".
+        self.write_exec("id", "#!/bin/sh\n[ $# -eq 0 ] || { echo \"id: unknown option\" >&2; exit 1; }\necho 'uid=0(root) gid=0(root) context=kernel'\n")
+        self.write_exec("chown", "#!/bin/sh\ncase \"$1\" in -*) echo \"No such user '$1'\" >&2; exit 1;; esac\n[ $# -eq 2 ] || exit 1\necho \"$1 $2\" >> \"$TAXIMETER_MIGRATION_TEST_ROOT/chowned\"\n")
         self.write_exec("sync", "#!/bin/sh\nexit 0\n")
         self.write_exec("am", "#!/bin/sh\nexit 0\n")
         self.write_exec("md5", "#!/usr/bin/env python3\nimport hashlib,sys\np=sys.argv[1]\nprint(hashlib.md5(open(p,'rb').read()).hexdigest()+'  '+p)\n")
@@ -57,7 +58,7 @@ fi
 """)
         self.write_exec("pm", """#!/bin/sh
 case "$1" in
-  path) [ -f "$TAXIMETER_MIGRATION_TEST_ROOT/apks/$2.apk" ] || exit 1; echo "package:$TAXIMETER_MIGRATION_TEST_ROOT/apks/$2.apk" ;;
+  path) [ -f "$TAXIMETER_MIGRATION_TEST_ROOT/apks/$2.apk" ] || exit 0; echo "package:$TAXIMETER_MIGRATION_TEST_ROOT/apks/$2.apk" ;;
   list) for f in "$TAXIMETER_MIGRATION_TEST_ROOT"/disabled/*; do [ -f "$f" ] || continue; echo "package:${f##*/}"; done ;;
   disable) touch "$TAXIMETER_MIGRATION_TEST_ROOT/disabled/$2"; [ "${HOLD_DISABLE:-0}" != 1 ] || sleep 3; [ "${CRASH_AFTER_DISABLE:-0}" != 1 ] || kill -9 "$PPID"; [ "${FAIL_AFTER_DISABLE:-0}" != 1 ] || exit 9 ;;
   enable) [ -f "$TAXIMETER_MIGRATION_TEST_ROOT/apks/$2.apk" ] || exit 1; rm -f "$TAXIMETER_MIGRATION_TEST_ROOT/disabled/$2" ;;
@@ -115,7 +116,17 @@ esac
         self.assertEqual((self.new / "files/.legacy-migration-v1").read_bytes(), b"ok\n")
         self.assertTrue((self.disabled / OLD).exists())
         self.assertFalse((self.disabled / NEW).exists())
+        chowned = (self.root / "chowned").read_text().splitlines()
+        for relative in ("shared_prefs", "shared_prefs/meter.xml", "databases/trips.db", "files/settings.bin"):
+            self.assertTrue(any(line.startswith("10102:10102 ") and line.endswith("/" + relative) for line in chowned), relative)
         self.assertEqual(self.run_script().returncode, 0)
+
+    def test_non_root_is_refused(self):
+        self.write_exec("id", "#!/bin/sh\necho 'uid=2000(shell) gid=2000(shell)'\n")
+        result = self.run_script()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("root required", result.stderr)
+        self.assertFalse((self.disabled / OLD).exists())
 
     def test_active_trip_is_not_stopped_or_copied(self):
         (self.old / "shared_prefs/meter.xml").write_text('<map><boolean name="running" value="true" /></map>\n')
@@ -182,6 +193,7 @@ esac
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("fresh installation", result.stdout)
         self.assertEqual((self.new / "files/.legacy-migration-v1").read_bytes(), b"ok\n")
+        self.assertEqual(self.run_script().returncode, 0)
 
     def test_orphaned_legacy_data_is_never_ignored(self):
         (self.apks / (OLD + ".apk")).unlink()
